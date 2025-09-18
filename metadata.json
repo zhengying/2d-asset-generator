@@ -1,0 +1,5 @@
+{
+  "name": "2D Game Asset Generator",
+  "description": "An advanced AI-powered tool to generate and edit 2D game assets, sprites, and animations. Features include image generation from prompts, color adjustment, resizing, merging, and a bone pose editor for creating character poses.",
+  "requestFramePermissions": []
+}
