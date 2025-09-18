@@ -35,6 +35,7 @@ const App: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const [assets, setAssets] = useState<Asset[]>([]);
+  const [referenceAssets, setReferenceAssets] = useState<Asset[]>([]);
   const [selectedAsset1, setSelectedAsset1] = useState<Asset | null>(null);
   const [selectedAsset2, setSelectedAsset2] = useState<Asset | null>(null);
   const [mainDisplayAsset, setMainDisplayAsset] = useState<Asset | null>(null);
@@ -131,6 +132,10 @@ const App: React.FC = () => {
       try {
         const uploadedAsset = await geminiService.uploadAndConvertImage(file);
         assetSetter(uploadedAsset);
+        setReferenceAssets(prev => {
+            const isDuplicate = prev.some(asset => asset.base64 === uploadedAsset.base64);
+            return isDuplicate ? prev : [uploadedAsset, ...prev];
+        });
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to upload image.');
       } finally {
@@ -155,6 +160,13 @@ const App: React.FC = () => {
 
   const handleDeleteAsset = (assetIdToDelete: string) => {
       setAssets(prev => prev.filter(asset => asset.id !== assetIdToDelete));
+      if (selectedAsset1?.id === assetIdToDelete) setSelectedAsset1(null);
+      if (selectedAsset2?.id === assetIdToDelete) setSelectedAsset2(null);
+      if (mainDisplayAsset?.id === assetIdToDelete) setMainDisplayAsset(null);
+  };
+
+  const handleDeleteReferenceAsset = (assetIdToDelete: string) => {
+      setReferenceAssets(prev => prev.filter(asset => asset.id !== assetIdToDelete));
       if (selectedAsset1?.id === assetIdToDelete) setSelectedAsset1(null);
       if (selectedAsset2?.id === assetIdToDelete) setSelectedAsset2(null);
       if (mainDisplayAsset?.id === assetIdToDelete) setMainDisplayAsset(null);
@@ -211,6 +223,9 @@ const App: React.FC = () => {
       if (activeTool === Tool.MERGE) {
           if (!selectedAsset1) {
               setSelectedAsset1(asset);
+          } else if (asset.id === selectedAsset1.id) {
+              // deselect
+              setSelectedAsset1(null);
           } else if (!selectedAsset2) {
               setSelectedAsset2(asset);
           } else {
@@ -313,38 +328,73 @@ const App: React.FC = () => {
       
       {activeTool === Tool.POSE && renderPoseLibrary()}
 
-      {/* Bottom: Asset Gallery */}
-      <footer className="mt-4">
-        <h2 className="text-xl font-semibold mb-2 text-gray-400">Asset Gallery</h2>
-        <div className="bg-gray-800 p-4 rounded-lg h-48 overflow-x-auto whitespace-nowrap">
-          {assets.length === 0 ? (
-            <div className="flex items-center justify-center h-full text-gray-500">
-                <p>No assets generated yet.</p>
-            </div>
-          ) : (
-            assets.map((asset) => (
-                <div key={asset.id} 
-                     className={`relative inline-block h-36 w-36 bg-gray-700 rounded-lg mr-4 p-1 cursor-pointer transition-all duration-200
-                                ${(selectedAsset1?.id === asset.id || selectedAsset2?.id === asset.id) ? 'ring-4 ring-purple-500' : 'hover:ring-2 hover:ring-purple-400'}`}
-                     onClick={() => selectAssetForEditing(asset)}>
-                    <button 
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            handleDeleteAsset(asset.id);
-                        }}
-                        className="absolute top-0 right-0 z-10 -mt-2 -mr-2 bg-red-600 hover:bg-red-700 text-white rounded-full h-6 w-6 flex items-center justify-center font-bold text-sm"
-                        aria-label="Delete asset"
-                    >
-                        &times;
-                    </button>
-                    <img 
-                        src={`data:${asset.mimeType};base64,${asset.base64}`}
-                        alt="asset thumbnail"
-                        className="w-full h-full object-contain"
-                    />
+      {/* Bottom: Asset Galleries */}
+       <footer className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+            <h2 className="text-xl font-semibold mb-2 text-gray-400">Reference Gallery</h2>
+            <div className="bg-gray-800 p-4 rounded-lg h-48 overflow-x-auto whitespace-nowrap">
+            {referenceAssets.length === 0 ? (
+                <div className="flex items-center justify-center h-full text-gray-500">
+                    <p>Upload images to use them here.</p>
                 </div>
-            ))
-          )}
+            ) : (
+                referenceAssets.map((asset) => (
+                    <div key={asset.id} 
+                        className={`relative inline-block h-36 w-36 bg-gray-700 rounded-lg mr-4 p-1 cursor-pointer transition-all duration-200
+                                    ${(selectedAsset1?.id === asset.id || selectedAsset2?.id === asset.id) ? 'ring-4 ring-purple-500' : 'hover:ring-2 hover:ring-purple-400'}`}
+                        onClick={() => selectAssetForEditing(asset)}>
+                        <button 
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeleteReferenceAsset(asset.id);
+                            }}
+                            className="absolute top-0 right-0 z-10 -mt-2 -mr-2 bg-red-600 hover:bg-red-700 text-white rounded-full h-6 w-6 flex items-center justify-center font-bold text-sm"
+                            aria-label="Delete reference asset"
+                        >
+                            &times;
+                        </button>
+                        <img 
+                            src={`data:${asset.mimeType};base64,${asset.base64}`}
+                            alt="reference thumbnail"
+                            className="w-full h-full object-contain"
+                        />
+                    </div>
+                ))
+            )}
+            </div>
+        </div>
+        <div>
+            <h2 className="text-xl font-semibold mb-2 text-gray-400">Asset Gallery</h2>
+            <div className="bg-gray-800 p-4 rounded-lg h-48 overflow-x-auto whitespace-nowrap">
+            {assets.length === 0 ? (
+                <div className="flex items-center justify-center h-full text-gray-500">
+                    <p>No assets generated yet.</p>
+                </div>
+            ) : (
+                assets.map((asset) => (
+                    <div key={asset.id} 
+                        className={`relative inline-block h-36 w-36 bg-gray-700 rounded-lg mr-4 p-1 cursor-pointer transition-all duration-200
+                                    ${(selectedAsset1?.id === asset.id || selectedAsset2?.id === asset.id) ? 'ring-4 ring-purple-500' : 'hover:ring-2 hover:ring-purple-400'}`}
+                        onClick={() => selectAssetForEditing(asset)}>
+                        <button 
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeleteAsset(asset.id);
+                            }}
+                            className="absolute top-0 right-0 z-10 -mt-2 -mr-2 bg-red-600 hover:bg-red-700 text-white rounded-full h-6 w-6 flex items-center justify-center font-bold text-sm"
+                            aria-label="Delete asset"
+                        >
+                            &times;
+                        </button>
+                        <img 
+                            src={`data:${asset.mimeType};base64,${asset.base64}`}
+                            alt="asset thumbnail"
+                            className="w-full h-full object-contain"
+                        />
+                    </div>
+                ))
+            )}
+            </div>
         </div>
       </footer>
     </div>
